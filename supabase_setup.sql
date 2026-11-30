@@ -141,3 +141,42 @@ create policy "Allow all operations on noticias"
   using (true)
   with check (true);
 
+
+-- 5. TABLA: procesos (Procesos académicos de admisión CEPRUNSA)
+-- ------------------------------------------------------------------------------
+create table if not exists public.procesos (
+  id text primary key,
+  sort_order integer not null default 0,
+  title text not null,
+  short_title text not null,
+  badge text not null,
+  duration text not null,
+  schedule text not null,
+  description text not null,
+  target_audience text not null,
+  image text,
+  courses jsonb not null default '[]'::jsonb,
+  benefits jsonb not null default '[]'::jsonb,
+  eligibility jsonb not null default '[]'::jsonb,
+  additional_eligibility jsonb not null default '[]'::jsonb,
+  details jsonb not null default '{}'::jsonb,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- Habilitar RLS
+alter table public.procesos enable row level security;
+
+-- Permitir lectura pública a cualquier visitante
+drop policy if exists "Public procesos are readable by everyone" on public.procesos;
+create policy "Public procesos are readable by everyone"
+  on public.procesos for select
+  using (true);
+
+-- Permitir operaciones completas
+drop policy if exists "Allow all operations on procesos" on public.procesos;
+create policy "Allow all operations on procesos"
+  on public.procesos for all
+  using (true)
+  with check (true);
+
+

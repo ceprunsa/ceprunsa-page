@@ -22,8 +22,11 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { processes } from "../data";
+import { processes as defaultProcesses } from "../data";
 import { useConfig } from "../context/ConfigContext";
+import { fetchProcesos } from "../lib/procesosService";
+import { supabase, isSupabaseConfigured } from "../lib/supabase";
+import type { Processes as ProcessType } from "../types";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -35,11 +38,41 @@ const Processes: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<TabType>("general");
   const [audienceFilter, setAudienceFilter] = useState<AudienceFilter>("all");
+  const [processesData, setProcessesData] = useState<ProcessType[]>(defaultProcesses);
   const catalogRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    let isMounted = true;
+    const load = async () => {
+      const { data } = await fetchProcesos();
+      if (isMounted && data.length > 0) {
+        setProcessesData(data);
+      }
+    };
+    load();
+
+    if (!isSupabaseConfigured) return () => { isMounted = false; };
+
+    const channel = supabase
+      .channel("procesos_realtime_changes")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "procesos" },
+        () => {
+          load();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      isMounted = false;
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
   // Map processes so recommended matches config.nextProcessToStart dynamically
-  const activeProcesses = processes.map((p, index) => ({
+  const activeProcesses = processesData.map((p, index) => ({
     ...p,
     recommended: index + 1 === config.nextProcessToStart,
   }));
@@ -292,7 +325,7 @@ const Processes: React.FC = () => {
                         {process.badge}
                       </span>
                       <span className="text-xs text-yellow-300 font-semibold uppercase tracking-wide drop-shadow-sm">
-                        MODALIDAD VIRTUAL
+                        MODALIDAD {(process.details.modalidad || "Virtual").toUpperCase()}
                       </span>
                     </div>
                   </div>
@@ -462,7 +495,7 @@ const Processes: React.FC = () => {
                   <div className="px-6 py-4 bg-slate-100/80 border-b border-slate-200 font-heading font-bold text-base text-primary-900 flex items-center justify-between">
                     <span>Resumen Informativo del Proceso</span>
                     <span className="text-xs font-semibold text-slate-500 bg-white px-3 py-1 rounded-full border border-slate-200">
-                      MODALIDAD VIRTUAL
+                      MODALIDAD {(selectedProcess.details.modalidad || "Virtual").toUpperCase()}
                     </span>
                   </div>
 

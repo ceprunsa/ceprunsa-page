@@ -35,8 +35,11 @@ import {
   Calendar,
   Loader2,
   Upload,
+  GraduationCap,
+  AlertTriangle,
 } from "lucide-react";
 import { useConfig, type PublicImageItem, type ReplacementPreviewData } from "../context/ConfigContext";
+import { AdminProcesosTab, type AdminProcesosTabHandle } from "../components/AdminProcesosTab";
 import { unsaCarreras } from "../data/unsa_carreras";
 import {
   fetchNoticias,
@@ -455,7 +458,22 @@ const Admin: React.FC = () => {
   }, []);
 
   // Navigation tabs state
-  const [activeTab, setActiveTab] = useState<"presets" | "config" | "noticias">("presets");
+  type AdminTab = "presets" | "config" | "noticias" | "procesos";
+  const [activeTab, setActiveTab] = useState<AdminTab>("presets");
+  const [procesosCount, setProcesosCount] = useState<number>(4);
+  const [procesosDirty, setProcesosDirty] = useState<boolean>(false);
+  const [pendingAdminTab, setPendingAdminTab] = useState<AdminTab | null>(null);
+  const [savingProcesosOnExit, setSavingProcesosOnExit] = useState<boolean>(false);
+  const procesosTabRef = useRef<AdminProcesosTabHandle>(null);
+
+  const handleTabChange = (nextTab: AdminTab) => {
+    if (nextTab === activeTab) return;
+    if (activeTab === "procesos" && procesosDirty) {
+      setPendingAdminTab(nextTab);
+      return;
+    }
+    setActiveTab(nextTab);
+  };
 
   // Noticias / Novedades State
   const [noticiasList, setNoticiasList] = useState<Noticia[]>([]);
@@ -1188,7 +1206,7 @@ const Admin: React.FC = () => {
         {/* Navigation Tabs */}
         <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
           <button
-            onClick={() => setActiveTab("presets")}
+            onClick={() => handleTabChange("presets")}
             className={`flex items-center gap-2.5 px-5 py-3 rounded-xl font-semibold text-sm transition cursor-pointer ${activeTab === "presets"
               ? "bg-accent-700 text-white shadow-md shadow-accent-950/20"
               : "bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200"
@@ -1199,7 +1217,7 @@ const Admin: React.FC = () => {
           </button>
 
           <button
-            onClick={() => setActiveTab("config")}
+            onClick={() => handleTabChange("config")}
             className={`flex items-center gap-2.5 px-5 py-3 rounded-xl font-semibold text-sm transition cursor-pointer ${activeTab === "config"
               ? "bg-accent-700 text-white shadow-md shadow-accent-950/20"
               : "bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200"
@@ -1210,7 +1228,7 @@ const Admin: React.FC = () => {
           </button>
 
           <button
-            onClick={() => setActiveTab("noticias")}
+            onClick={() => handleTabChange("noticias")}
             className={`flex items-center gap-2.5 px-5 py-3 rounded-xl font-semibold text-sm transition cursor-pointer ${activeTab === "noticias"
               ? "bg-accent-700 text-white shadow-md shadow-accent-950/20"
               : "bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200"
@@ -1226,6 +1244,23 @@ const Admin: React.FC = () => {
                 {noticiasList.length}
               </span>
             )}
+          </button>
+
+          <button
+            onClick={() => handleTabChange("procesos")}
+            className={`flex items-center gap-2.5 px-5 py-3 rounded-xl font-semibold text-sm transition cursor-pointer ${activeTab === "procesos"
+              ? "bg-accent-700 text-white shadow-md shadow-accent-950/20"
+              : "bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200"
+              }`}
+          >
+            <GraduationCap size={18} />
+            <span>Procesos Académicos</span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-xs font-bold ${activeTab === "procesos" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+                }`}
+            >
+              {procesosCount}
+            </span>
           </button>
         </div>
 
@@ -2074,6 +2109,83 @@ const Admin: React.FC = () => {
             )}
           </div>
         )}
+
+        {/* ---------------------------------------------------- */}
+        {/* TAB 5: PROCESOS ACADÉMICOS                           */}
+        {/* ---------------------------------------------------- */}
+        {activeTab === "procesos" && (
+          <AdminProcesosTab
+            ref={procesosTabRef}
+            onCountChange={setProcesosCount}
+            onDirtyChange={setProcesosDirty}
+          />
+        )}
+
+        {/* Modal de confirmación al salir de Procesos Académicos con cambios sin guardar */}
+        {pendingAdminTab && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5">
+              <div className="flex items-start gap-3">
+                <div className="p-2.5 rounded-2xl bg-amber-100 text-amber-700 shrink-0">
+                  <AlertTriangle size={22} />
+                </div>
+                <div>
+                  <h4 className="text-lg font-bold text-slate-900">Cambios sin guardar</h4>
+                  <p className="text-sm text-slate-600 mt-1">
+                    Tienes cambios sin guardar en{" "}
+                    <strong>{procesosTabRef.current?.getCurrentTitle() || "Procesos Académicos"}</strong>.
+                    ¿Deseas guardar los cambios o descartar todos antes de salir de esta pestaña?
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingAdminTab(null)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    procesosTabRef.current?.discardChanges();
+                    setProcesosDirty(false);
+                    const target = pendingAdminTab;
+                    setPendingAdminTab(null);
+                    setActiveTab(target);
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs sm:text-sm font-semibold transition cursor-pointer"
+                >
+                  Descartar todos
+                </button>
+                <button
+                  type="button"
+                  disabled={savingProcesosOnExit}
+                  onClick={async () => {
+                    setSavingProcesosOnExit(true);
+                    const ok = await procesosTabRef.current?.saveCurrent();
+                    setSavingProcesosOnExit(false);
+                    if (ok) {
+                      setProcesosDirty(false);
+                      const target = pendingAdminTab;
+                      setPendingAdminTab(null);
+                      setActiveTab(target);
+                    } else {
+                      setPendingAdminTab(null);
+                    }
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-accent-700 hover:bg-accent-800 disabled:opacity-60 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  {savingProcesosOnExit && <Loader2 size={14} className="animate-spin" />}
+                  <span>Guardar cambios</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* ---------------------------------------------------- */}
         {/* REPLACE IMAGE MODAL (Select from public/ or Upload)   */}
         {/* ---------------------------------------------------- */}
